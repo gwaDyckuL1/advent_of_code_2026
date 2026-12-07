@@ -5,9 +5,15 @@ import "core:os"
 import "core:strings"
 import "core:strconv"
 
-USING_TEST :: false
+USING_TEST :: true
 TEST :: "./Imports/day_6_test.txt"
 REAL :: "./Imports/day_6_real.txt"
+
+Pole_Data :: struct {
+	neighbors: [dynamic]string,
+	x: int,
+	y: int,
+}
 
 main :: proc() {
 	input := TEST if USING_TEST else REAL
@@ -20,25 +26,24 @@ main :: proc() {
 	clean := strings.trim_space(text)
 	text_to_lines := strings.split_lines(clean)
 
-	map_of_connectors := make(map[string][dynamic]string)
+	map_of_connectors := make(map[string]Pole_Data)
 	defer delete(map_of_connectors)
 	for line in text_to_lines {
 		dash_index := find_dash(line)
 		key := line[:dash_index]
 		connections := strings.split(line[dash_index + 1:], ",")
-
+		pole := map_of_connectors[key]
 		ok := key in map_of_connectors
 		if !ok {
-			map_of_connectors[key] = [dynamic]string{}
-			append(&map_of_connectors[key], ..connections[:])
+			append(&pole.neighbors, ..connections[:])
 		} else {
 			for connection in connections {
-				neighbors := map_of_connectors[key]
-				if !neighbor_found(neighbors, connection) {
-					append(&map_of_connectors[key], connection)
+				if !neighbor_found(pole.neighbors, connection) {
+					append(&pole.neighbors, connection)
 				}
 			}		
 		}
+		map_of_connectors[key] = pole
 		add_key_to_child_map(key, &map_of_connectors)
 	}
 	fmt.println(part1(map_of_connectors))
@@ -47,14 +52,14 @@ main :: proc() {
 		num_of_poles += 1
 	}
 	fmt.printf("Total number of poles: %v\n", num_of_poles)
-
+	fmt.println("Map of Connectors: ", map_of_connectors)
 }
 
-part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
+part1 :: proc(map_of_connectors: map[string]Pole_Data) -> string {
 	//finding a corner to start in
 	current_pole: string
 	for key, value in map_of_connectors {
-		if len(value) == 2 {
+		if len(value.neighbors) == 2 {
 			current_pole = key
 			break
 		}
@@ -69,9 +74,9 @@ part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
 	step_count := 0
 	fmt.printf("Starting at pole %v\n", current_pole)
 	for {
-		current_neighbors := map_of_connectors[current_pole]
+		current_neighbors := map_of_connectors[current_pole].neighbors
 		for neighbor in current_neighbors {
-			its_neighbors := map_of_connectors[neighbor]
+			its_neighbors := map_of_connectors[neighbor].neighbors
 			if len(its_neighbors) == 4 || visited[neighbor] {
 				continue			
 			}
@@ -80,7 +85,7 @@ part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
 		visited[current_pole] = true
 		append(&grid_edge, current_pole)
 		step_count += 1
-		if len(map_of_connectors[current_pole]) == 2 { break }
+		if len(map_of_connectors[current_pole].neighbors) == 2 { break }
 	}
 	fmt.printf("Other corner pole: %v. It took %v steps\n", current_pole, step_count)
 	fmt.printf("The grid edge navigated is: %v", grid_edge)
@@ -93,7 +98,7 @@ part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
 	last_pole := mid_point_pole
 	for half_step != 0 {
 		half_step -= 1
-		current_neighbors := map_of_connectors[current_pole]
+		current_neighbors := map_of_connectors[current_pole].neighbors
 		for neighbor in current_neighbors {
 			if visited[neighbor] { continue }
 			visited[neighbor] = true
@@ -101,12 +106,12 @@ part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
 			current_pole = neighbor
 		}
 		//marking side neighbors
-		next_neighbors := map_of_connectors[current_pole]
+		next_neighbors := map_of_connectors[current_pole].neighbors
 		for neighbor in next_neighbors {
 			// fmt.printf("Current_pole: %v, next_neighbors: %v, neighbor: %v\n", current_pole, next_neighbors, neighbor)
 			// fmt.println("visited: ", visited)
 			next_next_neighbor_count := 0
-			next_next_neighbor := map_of_connectors[neighbor]
+			next_next_neighbor := map_of_connectors[neighbor].neighbors
 			for this_neighbor in next_next_neighbor {
 				if visited[this_neighbor] {
 					next_next_neighbor_count += 1
@@ -121,18 +126,13 @@ part1 :: proc(map_of_connectors: map[string][dynamic]string) -> string {
 	return current_pole
 }
 
-add_key_to_child_map :: proc(key: string, the_map: ^map[string][dynamic]string) {
-	children := the_map[key]
+add_key_to_child_map :: proc(key: string, the_map: ^map[string]Pole_Data) {
+	children := the_map[key].neighbors
 	for child in children {
-		ok := child in the_map
-		if !ok {
-			insert_key := [dynamic]string{}
-			append(&insert_key, key)
-			the_map[child] = insert_key
-		} else {
-			if neighbor_found(the_map[child], key) { continue }
-			append(&the_map[child], key)
-		}
+		pole := the_map[child]
+		if neighbor_found(pole.neighbors, key) { continue }
+		append(&pole.neighbors, key)
+		the_map[child] = pole
 	}
 }
 
