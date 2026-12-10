@@ -4,6 +4,7 @@ import "core:fmt"
 import "core:os"
 import "core:strings"
 import "core:strconv"
+import "core:math"
 
 USING_TEST :: true
 TEST :: "./Imports/day_6_test.txt"
@@ -13,6 +14,8 @@ Pole_Data :: struct {
 	neighbors: [dynamic]string,
 	x: int,
 	y: int,
+	target_x: int,
+	target_y: int,
 }
 
 main :: proc() {
@@ -46,13 +49,137 @@ main :: proc() {
 		map_of_connectors[key] = pole
 		add_key_to_child_map(key, &map_of_connectors)
 	}
-	fmt.println(part1(map_of_connectors))
-	num_of_poles: int
-	for each in map_of_connectors {
-		num_of_poles += 1
+	// fmt.println(part1(map_of_connectors))
+	fmt.println(part2(map_of_connectors))
+}
+
+part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
+	answer := [2]int{}
+
+	starting_pole: Pole_Data
+	starting_pole_number: string
+	for key, value in map_of_connectors {
+		if len(value.neighbors) == 2 {
+			starting_pole = map_of_connectors[key]
+			starting_pole_number = key
+			break
+		}
 	}
-	fmt.printf("Total number of poles: %v\n", num_of_poles)
-	fmt.println("Map of Connectors: ", map_of_connectors)
+
+	num_of_poles := len(map_of_connectors)
+	sides_count := math.sqrt(f64(num_of_poles))
+	// fmt.println("Side count: ", sides_count)
+	grid := make([][]string, int(sides_count))
+	for i in 0..< int(sides_count) {
+		grid[i] = make([]string, int(sides_count))
+	}
+
+	current_pole := &starting_pole
+	current_pole_number := starting_pole_number
+	visited := make(map[string]bool)
+
+	for y in 0..< int(sides_count) {
+		for x in 0..< int(sides_count) {
+			grid[y][x] = current_pole_number
+			visited[current_pole_number] = true
+			current_pole.x = x
+			current_pole.y = y
+
+			next_pole: ^Pole_Data
+			next_pole_number: string
+
+			if x == len(grid) - 1{
+				first_of_line_pole_num := grid[y][0]
+				first_pole := &map_of_connectors[first_of_line_pole_num]
+				for neighbor in first_pole.neighbors {
+					if !visited[neighbor] {
+						next_pole_number = neighbor
+						next_pole = &map_of_connectors[next_pole_number]
+						break
+					}
+				}
+			} else if y == 0 {
+				for neighbor in current_pole.neighbors {
+					next_neighbor := &map_of_connectors[neighbor]
+					if len(next_neighbor.neighbors) == 4 || visited[neighbor] { continue }
+					next_pole_number = neighbor
+					next_pole = &map_of_connectors[neighbor]
+				}
+			} else {
+				pole_above_num := grid[y-1][x + 1]
+				pole_above := &map_of_connectors[pole_above_num]
+				for neighbor in pole_above.neighbors{
+					if visited[neighbor] { continue }
+					next_pole_number = neighbor
+					next_pole = &map_of_connectors[neighbor]
+				}
+			}
+			current_pole = next_pole
+			current_pole_number = next_pole_number
+		}
+	}
+
+	// fmt.println("grid: ", grid)
+	// fmt.println("map: ", map_of_connectors)
+
+	for line in grid {
+		fmt.println(line)
+	}
+
+	pole1 := map_of_connectors["1"]
+	pole1.target_x = 20
+	pole1.target_y = 11
+	pole2 := map_of_connectors["2"]
+	pole2.target_x = 22
+	pole2.target_y = 10
+	pole3 := map_of_connectors["3"]
+	pole3.target_x = 20
+	pole3.target_y = 12
+	pole7 := map_of_connectors["2026"]
+
+	vect12_x := pole2.x - pole1.x
+	vect12_y := pole2.y - pole1.y
+	vect13_x := pole3.x - pole1.x
+	vect13_y := pole3.y - pole1.y
+
+	target_dx12 := pole2.target_x - pole1.target_x 
+	target_dy12 := pole2.target_y - pole1.target_y 
+	target_dx13 := pole3.target_x - pole1.target_x 
+	target_dy13 := pole3.target_y - pole1.target_y 
+
+	chosen_rotation: int
+	for rotation in 1..=8 {
+		cor12_x, cor12_y := grid_rotation(vect12_x, vect12_y, rotation)
+		cor13_x, cor13_y := grid_rotation(vect13_x, vect13_y, rotation)
+
+		if cor12_x == target_dx12 && cor12_y == target_dy12 && cor13_x == target_dx13 && cor13_y == target_dy13 {
+			chosen_rotation = rotation
+			break
+		}
+	}
+	fmt.println("rotation: ", chosen_rotation)
+	vect17_x := pole7.x - pole1.x
+	vect17_y := pole7.y - pole1.y
+	correct_x, correct_y := grid_rotation(vect17_x, vect17_y, chosen_rotation)
+
+	answer[1] = pole1.target_x + correct_x
+	answer[0] = pole1.target_y + correct_y
+	
+	return answer
+}
+
+grid_rotation :: proc(x, y, rotation: int) -> (cx, cy: int) {
+	switch rotation {
+		case 1: return x,y
+		case 2: return x,-y
+		case 3: return -x, y
+		case 4: return -x,-y
+		case 5: return y, x
+		case 6: return y, -x
+		case 7: return -y,x
+		case 8: return -y, -x
+	}
+	return x, y
 }
 
 part1 :: proc(map_of_connectors: map[string]Pole_Data) -> string {
@@ -82,9 +209,11 @@ part1 :: proc(map_of_connectors: map[string]Pole_Data) -> string {
 			}
 			current_pole = neighbor
 		}
+		step_count += 1
+		pole := &map_of_connectors[current_pole]
+		pole.x = step_count
 		visited[current_pole] = true
 		append(&grid_edge, current_pole)
-		step_count += 1
 		if len(map_of_connectors[current_pole].neighbors) == 2 { break }
 	}
 	fmt.printf("Other corner pole: %v. It took %v steps\n", current_pole, step_count)
