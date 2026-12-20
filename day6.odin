@@ -6,7 +6,7 @@ import "core:strings"
 import "core:strconv"
 import "core:math"
 
-USING_TEST :: true
+USING_TEST :: false
 TEST :: "./Imports/day_6_test.txt"
 REAL :: "./Imports/day_6_real.txt"
 
@@ -56,11 +56,9 @@ main :: proc() {
 part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
 	answer := [2]int{}
 
-	starting_pole: Pole_Data
 	starting_pole_number: string
 	for key, value in map_of_connectors {
 		if len(value.neighbors) == 2 {
-			starting_pole = map_of_connectors[key]
 			starting_pole_number = key
 			break
 		}
@@ -74,7 +72,6 @@ part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
 		grid[i] = make([]string, int(sides_count))
 	}
 
-	current_pole := &starting_pole
 	current_pole_number := starting_pole_number
 	visited := make(map[string]bool)
 
@@ -82,28 +79,23 @@ part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
 		for x in 0..< int(sides_count) {
 			grid[y][x] = current_pole_number
 			visited[current_pole_number] = true
-			current_pole.x = x
-			current_pole.y = y
 
-			next_pole: ^Pole_Data
 			next_pole_number: string
 
 			if x == len(grid) - 1{
 				first_of_line_pole_num := grid[y][0]
-				first_pole := &map_of_connectors[first_of_line_pole_num]
+				first_pole := map_of_connectors[first_of_line_pole_num]
 				for neighbor in first_pole.neighbors {
 					if !visited[neighbor] {
 						next_pole_number = neighbor
-						next_pole = &map_of_connectors[next_pole_number]
 						break
 					}
 				}
 			} else if y == 0 {
-				for neighbor in current_pole.neighbors {
-					next_neighbor := &map_of_connectors[neighbor]
+				for neighbor in map_of_connectors[current_pole_number].neighbors {
+					next_neighbor := map_of_connectors[neighbor]
 					if len(next_neighbor.neighbors) == 4 || visited[neighbor] { continue }
 					next_pole_number = neighbor
-					next_pole = &map_of_connectors[neighbor]
 				}
 			} else {
 				pole_above_num := grid[y-1][x + 1]
@@ -111,10 +103,8 @@ part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
 				for neighbor in pole_above.neighbors{
 					if visited[neighbor] { continue }
 					next_pole_number = neighbor
-					next_pole = &map_of_connectors[neighbor]
 				}
 			}
-			current_pole = next_pole
 			current_pole_number = next_pole_number
 		}
 	}
@@ -122,19 +112,41 @@ part2 :: proc(map_of_connectors: map[string]Pole_Data) -> [2]int {
 	// fmt.println("grid: ", grid)
 	// fmt.println("map: ", map_of_connectors)
 
-	for line in grid {
-		fmt.println(line)
+	// for line in grid {
+	// 	fmt.println(line)
+	// }
+
+	for y in 0..< int(sides_count) {
+		for x in 0..< int(sides_count) {
+			pole_num := grid[y][x]
+			pole := &map_of_connectors[pole_num]
+			switch grid[y][x] {
+				case "1":
+					pole.x=x
+					pole.y=y
+				case "2":
+					pole.x=x
+					pole.y=y
+				case "3":
+					pole.x=x
+					pole.y=y
+				case "2026":
+					pole.x=x
+					pole.y=y
+			}
+			// fmt.println(pole)
+		}
 	}
 
 	pole1 := map_of_connectors["1"]
-	pole1.target_x = 20
-	pole1.target_y = 11
+	pole1.target_x = 30
+	pole1.target_y = 47
 	pole2 := map_of_connectors["2"]
-	pole2.target_x = 22
-	pole2.target_y = 10
+	pole2.target_x = 59
+	pole2.target_y = 29
 	pole3 := map_of_connectors["3"]
-	pole3.target_x = 20
-	pole3.target_y = 12
+	pole3.target_x = 35
+	pole3.target_y = 56
 	pole7 := map_of_connectors["2026"]
 
 	vect12_x := pole2.x - pole1.x
